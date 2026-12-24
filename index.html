@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Флаг-тур — интерактивный тест по географии для детей: 10 заданий, в каждом нужно соединить 5 стран, их столицы и флаги.">
+  <meta name="theme-color" content="#f2f7ff">
+  <title>Флаг-тур — тест по странам, столицам и флагам</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%233d6df5'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M13 32h38M32 13c6 6 9 12 9 19s-3 13-9 19c-6-6-9-12-9-19s3-13 9-19Z' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-screen="start">
+
+  <!-- Иконки -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 24 24">
+      <path d="M12 2.6l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.3l-5.7 3 1.2-6.4L2.8 9.4l6.4-.9L12 2.6z"/>
+    </symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24">
+      <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/>
+      <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/>
+    </symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24">
+      <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/>
+      <path d="M16 9.5l5 5M21 9.5l-5 5"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.5l4.5 4.5L19 7.5"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M20 11a8 8 0 1 0-2.3 6.3"/>
+      <path d="M20 4v7h-7"/>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+      <path d="M12 21s7-5.8 7-11a7 7 0 1 0-14 0c0 5.2 7 11 7 11Z"/>
+      <circle cx="12" cy="10" r="2.6"/>
+    </symbol>
+    <symbol id="i-landmark" viewBox="0 0 24 24">
+      <path d="M3 21h18M4 18h16M6 18V10M10 18V10M14 18V10M18 18V10M3 8l9-5 9 5H3Z"/>
+    </symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24">
+      <path d="M6 21V4M6 5h11l-2.3 4 2.3 4H6"/>
+    </symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24">
+      <path d="M8 3.5h8V9a4 4 0 0 1-8 0V3.5Z"/>
+      <path d="M8 5.5H4.8v1.7A3.3 3.3 0 0 0 8 10.5M16 5.5h3.2v1.7a3.3 3.3 0 0 1-3.2 3.3M12 13v4M8.5 20.5h7M9.5 17h5v3.5h-5z"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="M6 9l6 6 6-6"/>
+    </symbol>
+  </svg>
+
+  <div class="bg-decor" aria-hidden="true">
+    <span class="bg-blob bg-blob--blue"></span>
+    <span class="bg-blob bg-blob--yellow"></span>
+    <span class="bg-blob bg-blob--coral"></span>
+    <span class="bg-dots"></span>
+  </div>
+
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Шапка -->
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg class="icon"><use href="#i-globe"></use></svg>
+        </span>
+        <span class="brand__name">Флаг-тур</span>
+      </div>
+
+      <div class="topbar__progress" id="topProgress" hidden>
+        <div class="topbar__progress-head">
+          <span id="taskCounter">Задание 1 из 10</span>
+          <span id="matchCounter">Собрано 0 из 5</span>
+        </div>
+        <div class="task-segments" id="taskSegments" role="progressbar" aria-label="Прогресс теста" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0"></div>
+      </div>
+
+      <div class="topbar__actions">
+        <div class="score-pill" id="scorePill" title="Собрано стран" hidden>
+          <svg class="icon icon--fill score-pill__star" aria-hidden="true"><use href="#i-star"></use></svg>
+          <span class="score-pill__value"><span id="scoreValue">0</span><span class="score-pill__total">/50</span></span>
+        </div>
+        <button class="icon-btn" id="soundBtn" type="button" aria-label="Выключить звук" aria-pressed="true" title="Звук включён">
+          <svg class="icon icon-sound-on" aria-hidden="true"><use href="#i-volume"></use></svg>
+          <svg class="icon icon-sound-off" aria-hidden="true"><use href="#i-muted"></use></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <!-- Стартовый экран -->
+    <section class="screen screen--start" id="startScreen" aria-labelledby="heroTitle">
+      <div class="hero">
+        <div class="hero__copy">
+          <span class="eyebrow">
+            <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
+            Интерактивный тест по географии
+          </span>
+          <h1 class="hero__title" id="heroTitle">
+            Соедини <span class="hl hl--blue">страну</span>, <span class="hl hl--yellow">столицу</span> и <span class="hl hl--coral">флаг</span>
+          </h1>
+          <p class="hero__lead">
+            10 заданий и 50 стран мира! Нажимай на карточки в трёх столбцах и находи тройки, которые подходят друг другу.
+          </p>
+          <div class="hero__cta">
+            <button class="btn btn--primary btn--lg" id="startBtn" type="button">
+              <span>Начать путешествие</span>
+              <span class="btn__arrow" aria-hidden="true">
+                <svg class="icon"><use href="#i-arrow"></use></svg>
+              </span>
+            </button>
+            <div class="hero__meta" aria-label="Особенности теста">
+              <span>10 заданий</span>
+              <span>50 стран</span>
+              <span>без таймера</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero__art" aria-hidden="true">
+          <span class="art-shape art-shape--sun"></span>
+          <span class="art-shape art-shape--square"></span>
+          <span class="art-dots"></span>
+
+          <div class="hero__globe">
+            <svg viewBox="0 0 400 400" role="presentation" focusable="false">
+              <defs>
+                <radialGradient id="oceanGrad" cx="34%" cy="26%" r="82%">
+                  <stop offset="0%" stop-color="#9ddcff"/>
+                  <stop offset="52%" stop-color="#4f9df6"/>
+                  <stop offset="100%" stop-color="#2c6fdf"/>
+                </radialGradient>
+                <clipPath id="globeClip">
+                  <circle cx="200" cy="200" r="152"/>
+                </clipPath>
+              </defs>
+
+              <circle cx="200" cy="200" r="157" fill="#ffffff" opacity=".45"/>
+              <circle cx="200" cy="200" r="152" fill="url(#oceanGrad)"/>
+
+              <g clip-path="url(#globeClip)">
+                <g fill="none" stroke="#ffffff" stroke-opacity=".17" stroke-width="2.2">
+                  <ellipse cx="200" cy="200" rx="152" ry="52"/>
+                  <ellipse cx="200" cy="200" rx="152" ry="106"/>
+                  <ellipse cx="200" cy="200" rx="62" ry="152"/>
+                  <ellipse cx="200" cy="200" rx="120" ry="152"/>
+                  <path d="M48 200h304"/>
+                </g>
+
+                <g fill="#7fd57f">
+                  <path d="M92 134C98 100 130 82 160 90C178 95 184 112 173 125C163 137 150 134 144 148C138 163 117 166 104 152C97 145 92 140 92 134Z"/>
+                  <path d="M118 196C131 186 143 193 142 211C141 234 132 257 122 274C110 259 101 235 105 212C107 204 111 199 118 196Z"/>
+                  <path d="M184 110C193 97 214 95 224 106C228 117 219 129 206 131C194 131 184 122 184 110Z"/>
+                  <path d="M238 114C258 91 302 95 322 117C328 135 309 151 287 147C269 153 248 143 238 131Z"/>
+                  <path d="M258 189C276 177 298 190 300 212C302 235 288 255 273 266C259 254 250 234 252 212C253 202 255 194 258 189Z"/>
+                  <path d="M304 250C314 242 332 246 336 256C328 268 310 270 302 262C299 258 300 253 304 250Z"/>
+                </g>
+
+                <g fill="#a9eb9b" opacity=".72">
+                  <path d="M108 122C118 99 140 88 159 94C145 99 131 109 123 128C117 138 106 133 108 122Z"/>
+                  <path d="M266 114C282 100 306 100 318 114C304 108 284 111 272 122Z"/>
+                  <path d="M264 194C275 187 288 194 290 208C282 199 272 198 261 204Z"/>
+                  <path d="M186 112C192 104 206 102 214 108C206 107 197 110 191 118Z"/>
+                </g>
+
+                <circle cx="156" cy="228" r="9.5" fill="#ff8fa3" opacity=".55"/>
+                <circle cx="244" cy="228" r="9.5" fill="#ff8fa3" opacity=".55"/>
+
+                <ellipse cx="173" cy="208" rx="7.5" ry="9.5" fill="#17325c"/>
+                <ellipse cx="227" cy="208" rx="7.5" ry="9.5" fill="#17325c"/>
+                <circle cx="175.6" cy="204.2" r="2.7" fill="#ffffff"/>
+                <circle cx="229.6" cy="204.2" r="2.7" fill="#ffffff"/>
+
+                <path d="M179 231Q200 253 221 231" fill="none" stroke="#17325c" stroke-width="6.5" stroke-linecap="round"/>
+
+                <path d="M82 158C96 100 144 56 200 52" fill="none" stroke="#ffffff" stroke-opacity=".38" stroke-width="10" stroke-linecap="round"/>
+              </g>
+
+              <circle cx="200" cy="200" r="152" fill="none" stroke="#ffffff" stroke-opacity=".7" stroke-width="7"/>
+            </svg>
+          </div>
+
+          <span class="flag-chip flag-chip--fr" style="--rot:-9deg; --delay:0s">
+            <span class="flag-frame"><img src="assets/flags/fr.svg" alt=""></span>
+          </span>
+          <span class="flag-chip flag-chip--jp" style="--rot:8deg; --delay:-1.2s">
+            <span class="flag-frame"><img src="assets/flags/jp.svg" alt=""></span>
+          </span>
+          <span class="flag-chip flag-chip--br" style="--rot:7deg; --delay:-2.4s">
+            <span class="flag-frame"><img src="assets/flags/br.svg" alt=""></span>
+          </span>
+          <span class="flag-chip flag-chip--au" style="--rot:-7deg; --delay:-3.1s">
+            <span class="flag-frame"><img src="assets/flags/au.svg" alt=""></span>
+          </span>
+          <span class="flag-chip flag-chip--ke" style="--rot:5deg; --delay:-1.8s">
+            <span class="flag-frame"><img src="assets/flags/ke.svg" alt=""></span>
+          </span>
+
+          <span class="art-sparkle art-sparkle--one">✦</span>
+          <span class="art-sparkle art-sparkle--two">✦</span>
+          <span class="art-sparkle art-sparkle--three">✦</span>
+        </div>
+      </div>
+
+      <div class="steps" aria-label="Как играть">
+        <div class="step">
+          <span class="step__icon step__icon--blue" aria-hidden="true">
+            <svg class="icon"><use href="#i-pin"></use></svg>
+          </span>
+          <div class="step__body">
+            <span class="step__num">Шаг 1</span>
+            <h2 class="step__title">Выбери страну</h2>
+            <p class="step__text">Нажми на карточку с названием страны в первом столбце.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step__icon step__icon--yellow" aria-hidden="true">
+            <svg class="icon"><use href="#i-landmark"></use></svg>
+          </span>
+          <div class="step__body">
+            <span class="step__num">Шаг 2</span>
+            <h2 class="step__title">Найди столицу</h2>
+            <p class="step__text">Выбери подходящий город из среднего столбца.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step__icon step__icon--coral" aria-hidden="true">
+            <svg class="icon"><use href="#i-flag"></use></svg>
+          </span>
+          <div class="step__body">
+            <span class="step__num">Шаг 3</span>
+            <h2 class="step__title">Подбери флаг</h2>
+            <p class="step__text">Нажми на флаг этой страны — и все три карточки соединятся!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Экран задания -->
+    <section class="screen screen--game" id="gameScreen" hidden aria-labelledby="taskTitle">
+      <div class="quiz-card" id="quizCard">
+        <div class="quiz-content" id="quizContent">
+          <div class="quiz-head">
+            <div class="quiz-head__main">
+              <h1 class="quiz-title" id="taskTitle" tabindex="-1">
+                <span class="quiz-title__emoji" id="themeEmoji" aria-hidden="true">🌍</span>
+                <span id="taskTitleText">Кругосветка</span>
+              </h1>
+            </div>
+            <p class="quiz-hint">Нажми на страну, её столицу и флаг. Когда выберешь все три — они соединятся!</p>
+          </div>
+
+          <div class="board" id="board">
+            <svg class="board__lines" id="boardLines" aria-hidden="true" focusable="false"></svg>
+            <div class="board__columns" id="boardColumns"></div>
+          </div>
+
+          <div class="quiz-foot">
+            <div class="feedback" id="feedback" role="status" aria-live="polite" data-state="idle">
+              <span class="feedback__icon" id="feedbackIcon" aria-hidden="true">🧭</span>
+              <span class="feedback__text" id="feedbackText">Выбери страну, столицу и флаг — порядок не важен.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="finish" id="finishOverlay" hidden>
+          <div class="finish__card" role="dialog" aria-modal="true" aria-labelledby="finishTitle" aria-describedby="finishText">
+            <div class="finish__icon" aria-hidden="true">
+              <svg class="icon"><use href="#i-check"></use></svg>
+            </div>
+            <h2 id="finishTitle">Задание пройдено!</h2>
+            <p id="finishText">Все 5 стран собраны!</p>
+            <div class="finish__stats" id="finishStats"></div>
+            <button class="btn btn--primary btn--lg" id="nextTaskBtn" type="button">
+              <span id="nextTaskLabel">Следующее задание</span>
+              <span class="btn__arrow" aria-hidden="true">
+                <svg class="icon"><use href="#i-arrow"></use></svg>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Экран результатов -->
+    <section class="screen screen--results" id="resultsScreen" hidden aria-labelledby="resultTitle">
+      <div class="result-card">
+        <div class="result-hero">
+          <div class="result-medal" aria-hidden="true">
+            <svg class="icon"><use href="#i-trophy"></use></svg>
+          </div>
+          <div class="result-stars" id="resultStars" aria-label="Оценка"></div>
+          <span class="eyebrow">Путешествие завершено</span>
+          <h1 class="result-title" id="resultTitle" tabindex="-1">Ты отлично знаешь страны!</h1>
+          <p class="result-lead" id="resultLead"></p>
+        </div>
+
+        <div class="result-stats" id="resultStats"></div>
+
+        <div class="result-actions">
+          <button class="btn btn--primary btn--lg" id="restartBtn" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            <span>Пройти ещё раз</span>
+          </button>
+          <button class="btn btn--ghost btn--lg" id="reviewBtn" type="button" aria-expanded="false" aria-controls="reviewPanel">
+            <span id="reviewBtnLabel">Повторить страны</span>
+            <svg class="icon review-btn__chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </button>
+        </div>
+        <div class="result-home">
+          <button class="link-btn" id="homeBtn" type="button">На главную</button>
+        </div>
+
+        <div class="review" id="reviewPanel" hidden>
+          <h2 class="review__title">Шпаргалка: страны и столицы</h2>
+          <p class="review__lead">Все 50 пар из теста. Листай, запоминай и возвращайся за тремя звёздами!</p>
+          <div class="review__grid" id="reviewGrid"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
