@@ -286,6 +286,14 @@ img {
   gap: 5px;
 }
 
+.task-segments--dense {
+  gap: 3px;
+}
+
+.task-segments--dense .segment {
+  border-radius: 3px;
+}
+
 .segment {
   flex: 1 1 0;
   height: 8px;
@@ -1652,7 +1660,9 @@ img {
 }
 
 .review-item__country {
+  min-width: 0;
   color: var(--ink);
+  overflow-wrap: break-word;
 }
 
 .review-item__dash {
@@ -1661,9 +1671,11 @@ img {
 }
 
 .review-item__capital {
+  min-width: 0;
   margin-left: auto;
   color: var(--ink-soft);
   text-align: right;
+  overflow-wrap: break-word;
 }
 
 /* --------------------------------------------------------------------------
@@ -1993,6 +2005,10 @@ img {
     height: 7px;
   }
 
+  .task-segments--dense {
+    gap: 2px;
+  }
+
   .screen {
     padding-left: 16px;
     padding-right: 16px;
@@ -2268,6 +2284,15 @@ img {
 @media (max-width: 360px) {
   .brand__name {
     font-size: 17px;
+  }
+
+  .review-item {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .review-item__flag {
+    width: 24px;
   }
 
   .card {

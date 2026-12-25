@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Флаг-тур — интерактивный тест по географии для детей: 10 заданий, в каждом нужно соединить 5 стран, их столицы и флаги.">
+  <meta name="description" content="Флаг-тур — интерактивный тест по географии для детей: 39 заданий, в каждом нужно соединить 5 стран, их столицы и флаги.">
   <meta name="theme-color" content="#f2f7ff">
   <title>Флаг-тур — тест по странам, столицам и флагам</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%233d6df5'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M13 32h38M32 13c6 6 9 12 9 19s-3 13-9 19c-6-6-9-12-9-19s3-13 9-19Z' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -78,16 +78,16 @@
 
       <div class="topbar__progress" id="topProgress" hidden>
         <div class="topbar__progress-head">
-          <span id="taskCounter">Задание 1 из 10</span>
+          <span id="taskCounter">Задание 1 из 39</span>
           <span id="matchCounter">Собрано 0 из 5</span>
         </div>
-        <div class="task-segments" id="taskSegments" role="progressbar" aria-label="Прогресс теста" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0"></div>
+        <div class="task-segments" id="taskSegments" role="progressbar" aria-label="Прогресс теста" aria-valuemin="0" aria-valuemax="195" aria-valuenow="0"></div>
       </div>
 
       <div class="topbar__actions">
         <div class="score-pill" id="scorePill" title="Собрано стран" hidden>
           <svg class="icon icon--fill score-pill__star" aria-hidden="true"><use href="#i-star"></use></svg>
-          <span class="score-pill__value"><span id="scoreValue">0</span><span class="score-pill__total">/50</span></span>
+          <span class="score-pill__value"><span id="scoreValue">0</span><span class="score-pill__total" id="scoreTotal">/195</span></span>
         </div>
         <button class="icon-btn" id="soundBtn" type="button" aria-label="Выключить звук" aria-pressed="true" title="Звук включён">
           <svg class="icon icon-sound-on" aria-hidden="true"><use href="#i-volume"></use></svg>
@@ -110,8 +110,8 @@
           <h1 class="hero__title" id="heroTitle">
             Соедини <span class="hl hl--blue">страну</span>, <span class="hl hl--yellow">столицу</span> и <span class="hl hl--coral">флаг</span>
           </h1>
-          <p class="hero__lead">
-            10 заданий и 50 стран мира! Нажимай на карточки в трёх столбцах и находи тройки, которые подходят друг другу.
+          <p class="hero__lead" id="heroLead">
+            39 заданий и 195 стран мира! Нажимай на карточки в трёх столбцах и находи тройки, которые подходят друг другу.
           </p>
           <div class="hero__cta">
             <button class="btn btn--primary btn--lg" id="startBtn" type="button">
@@ -121,8 +121,8 @@
               </span>
             </button>
             <div class="hero__meta" aria-label="Особенности теста">
-              <span>10 заданий</span>
-              <span>50 стран</span>
+              <span id="heroTasksMeta">39 заданий</span>
+              <span id="heroCountriesMeta">195 стран</span>
               <span>без таймера</span>
             </div>
           </div>
@@ -324,7 +324,7 @@
 
         <div class="review" id="reviewPanel" hidden>
           <h2 class="review__title">Шпаргалка: страны и столицы</h2>
-          <p class="review__lead">Все 50 пар из теста. Листай, запоминай и возвращайся за тремя звёздами!</p>
+          <p class="review__lead" id="reviewLead">Все 195 пар из теста. Листай, запоминай и возвращайся за тремя звёздами!</p>
           <div class="review__grid" id="reviewGrid"></div>
         </div>
       </div>
@@ -332,7 +332,7 @@
 
   </main>
 
-  <script src="data.js"></script>
+  <script src="countries.config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

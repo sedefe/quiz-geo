@@ -13,7 +13,6 @@
   const CONFETTI_COLORS = ['#3d6df5', '#ffc83d', '#ff6b6b', '#27b88f', '#8b5cf6', '#5c8bff', '#ff9f43'];
   const PRAISE = ['Верно!', 'Точно!', 'Здорово!', 'Отлично!', 'В яблочко!', 'Супер!'];
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const TASK_LENGTH = 5;
   const SOUND_KEY = 'flagtur-sound';
 
   // Названия раундов перемешиваются вместе со странами, чтобы каждая
@@ -31,6 +30,59 @@
     { title: 'Остров знаний', emoji: '🏝️' },
   ];
 
+  // Разделы шпаргалки. Страна попадает в раздел по полю region
+  // из countries.config.js; незнакомые разделы показываются в конце.
+  const REGION_META = [
+    { region: 'Европа', emoji: '🏰' },
+    { region: 'Азия', emoji: '🏯' },
+    { region: 'Африка', emoji: '🦁' },
+    { region: 'Северная Америка', emoji: '🗽' },
+    { region: 'Южная Америка', emoji: '🌴' },
+    { region: 'Австралия и Океания', emoji: '🦘' },
+  ];
+
+  // Таблица стран и настройки игры лежат в countries.config.js.
+  const CONFIG = typeof GAME_CONFIG !== 'undefined' && GAME_CONFIG ? GAME_CONFIG : {};
+  const RAW_COUNTRIES = typeof COUNTRIES !== 'undefined' && Array.isArray(COUNTRIES) ? COUNTRIES : [];
+
+  function normalizeCountries(list) {
+    const seen = new Set();
+    const result = [];
+    list.forEach((entry) => {
+      if (!entry || !entry.code || !entry.country || !entry.capital) return;
+      const code = String(entry.code).trim();
+      if (!code || seen.has(code)) return;
+      seen.add(code);
+      result.push({
+        code,
+        country: String(entry.country),
+        capital: String(entry.capital),
+        region: String(entry.region || 'Другие страны'),
+        flagDesc: String(entry.flagDesc || 'флаг страны'),
+      });
+    });
+    return result;
+  }
+
+  const COUNTRIES_LIST = normalizeCountries(RAW_COUNTRIES);
+  const TOTAL_COUNTRIES = COUNTRIES_LIST.length;
+
+  function normalizeTaskSize(value) {
+    const size = Math.floor(Number(value));
+    if (!Number.isFinite(size) || size < 1) return 5;
+    return Math.min(size, MATCH_COLORS.length);
+  }
+
+  function ratioOrDefault(value, fallback) {
+    const ratio = Number(value);
+    return Number.isFinite(ratio) && ratio >= 0 ? ratio : fallback;
+  }
+
+  const TASK_SIZE = normalizeTaskSize(CONFIG.taskSize);
+  const ROUND_COUNT = TOTAL_COUNTRIES ? Math.ceil(TOTAL_COUNTRIES / TASK_SIZE) : 0;
+  const THREE_STARS_MAX = Math.floor(TOTAL_COUNTRIES * ratioOrDefault(CONFIG.starRatios && CONFIG.starRatios.three, 0.1));
+  const TWO_STARS_MAX = Math.floor(TOTAL_COUNTRIES * ratioOrDefault(CONFIG.starRatios && CONFIG.starRatios.two, 0.25));
+
   const $ = (id) => document.getElementById(id);
 
   const els = {
@@ -40,6 +92,7 @@
     taskSegments: $('taskSegments'),
     scorePill: $('scorePill'),
     scoreValue: $('scoreValue'),
+    scoreTotal: document.querySelector('.score-pill__total'),
     soundBtn: $('soundBtn'),
 
     startScreen: $('startScreen'),
@@ -47,6 +100,9 @@
     resultsScreen: $('resultsScreen'),
 
     startBtn: $('startBtn'),
+    heroLead: $('heroLead'),
+    heroTasksMeta: $('heroTasksMeta'),
+    heroCountriesMeta: $('heroCountriesMeta'),
 
     quizCard: $('quizCard'),
     quizContent: $('quizContent'),
@@ -78,6 +134,7 @@
     homeBtn: $('homeBtn'),
     reviewPanel: $('reviewPanel'),
     reviewGrid: $('reviewGrid'),
+    reviewLead: $('reviewLead'),
 
     confettiCanvas: $('confettiCanvas'),
   };
@@ -118,7 +175,11 @@
   }
 
   function currentTask() {
-    return state.rounds[state.taskIndex] || TASKS[0];
+    return state.rounds[state.taskIndex] || { title: '', emoji: '🌍', countries: [] };
+  }
+
+  function currentTaskSize() {
+    return currentTask().countries.length;
   }
 
   function getItem(code) {
@@ -127,6 +188,34 @@
 
   function displayName(name) {
     return String(name).replace(/\u00AD/g, '');
+  }
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function plural(count, one, few, many) {
+    const abs = Math.abs(count);
+    const mod10 = abs % 10;
+    const mod100 = abs % 100;
+    if (mod10 === 1 && mod100 !== 11) return one;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+    return many;
+  }
+
+  function isSingle(count) {
+    return count % 10 === 1 && count % 100 !== 11;
+  }
+
+  // «Все 195 стран собраны», «Все 5 стран собраны», «Собрана 1 страна»…
+  function collectedPhrase(count) {
+    const word = plural(count, 'страна', 'страны', 'стран');
+    return isSingle(count) ? `Собрана ${count} ${word}` : `Все ${count} ${word} собраны`;
   }
 
   function pickOne(list) {
@@ -169,24 +258,24 @@
     };
   }
 
-  // Каждая новая игра заново перемешивает все 50 стран и раскладывает их
-  // по 10 заданиям по 5 штук: состав списков и порядок меняются каждый раз.
+  // Каждая новая игра заново перемешивает все включённые страны и раскладывает
+  // их по заданиям: состав списков и порядок меняются каждый раз.
+  // Если стран в конце остаётся меньше TASK_SIZE, последнее задание короче.
   function buildRounds() {
-    const pool = [];
-    TASKS.forEach((theme) => {
-      theme.countries.forEach((item) => pool.push(item));
-    });
-    const deck = shuffle(pool);
+    const deck = shuffle(COUNTRIES_LIST);
     const metas = shuffle(ROUND_META);
+    const roundTotal = Math.ceil(deck.length / TASK_SIZE);
+    const rounds = [];
 
-    return TASKS.map((_, index) => {
+    for (let index = 0; index < roundTotal; index += 1) {
       const meta = metas[index % metas.length];
-      return {
+      rounds.push({
         title: meta.title,
         emoji: meta.emoji,
-        countries: deck.slice(index * TASK_LENGTH, (index + 1) * TASK_LENGTH),
-      };
-    });
+        countries: deck.slice(index * TASK_SIZE, (index + 1) * TASK_SIZE),
+      });
+    }
+    return rounds;
   }
 
   /* Таймеры, привязанные к текущему заданию */
@@ -422,7 +511,7 @@
 
   function buildSegments() {
     els.taskSegments.innerHTML = '';
-    segmentEls = TASKS.map(() => {
+    segmentEls = state.rounds.map(() => {
       const segment = document.createElement('span');
       segment.className = 'segment';
       const fill = document.createElement('span');
@@ -431,17 +520,21 @@
       els.taskSegments.appendChild(segment);
       return { segment, fill };
     });
-    els.taskSegments.setAttribute('aria-valuemax', String(TASKS.length * TASK_LENGTH));
+    els.taskSegments.setAttribute('aria-valuemax', String(TOTAL_COUNTRIES));
+    // Для длинных тестов сегментов много — уменьшаем промежутки, чтобы
+    // полоска прогресса оставалась полосатой, а не превращалась в точки.
+    els.taskSegments.classList.toggle('task-segments--dense', state.rounds.length > 15);
   }
 
   function updateProgress() {
     if (!segmentEls.length) return;
 
     if (state.screen === 'results') {
-      els.taskCounter.textContent = `${TASKS.length} из ${TASKS.length} заданий`;
-      els.matchCounter.textContent = 'Собрано 50 из 50';
-      els.taskSegments.setAttribute('aria-valuenow', '50');
-      els.scoreValue.textContent = '50';
+      const tasksWord = plural(ROUND_COUNT, 'задания', 'заданий', 'заданий');
+      els.taskCounter.textContent = `${ROUND_COUNT} из ${ROUND_COUNT} ${tasksWord}`;
+      els.matchCounter.textContent = `Собрано ${TOTAL_COUNTRIES} из ${TOTAL_COUNTRIES}`;
+      els.taskSegments.setAttribute('aria-valuenow', String(TOTAL_COUNTRIES));
+      els.scoreValue.textContent = String(TOTAL_COUNTRIES);
       segmentEls.forEach(({ segment, fill }) => {
         segment.classList.add('is-done');
         segment.classList.remove('is-current');
@@ -452,9 +545,10 @@
 
     if (state.screen !== 'game') return;
 
-    const overall = state.taskIndex * TASK_LENGTH + state.matched;
-    els.taskCounter.textContent = `Задание ${state.taskIndex + 1} из ${TASKS.length}`;
-    els.matchCounter.textContent = `Собрано ${state.matched} из ${TASK_LENGTH}`;
+    const size = currentTaskSize();
+    const overall = state.taskIndex * TASK_SIZE + state.matched;
+    els.taskCounter.textContent = `Задание ${state.taskIndex + 1} из ${state.rounds.length}`;
+    els.matchCounter.textContent = `Собрано ${state.matched} из ${size}`;
     els.taskSegments.setAttribute('aria-valuenow', String(overall));
     els.scoreValue.textContent = String(state.totalMatched);
 
@@ -463,7 +557,7 @@
       segment.classList.toggle('is-current', index === state.taskIndex);
       let width = '0%';
       if (index < state.taskIndex) width = '100%';
-      else if (index === state.taskIndex) width = `${(state.matched / TASK_LENGTH) * 100}%`;
+      else if (index === state.taskIndex) width = `${(state.matched / Math.max(1, size)) * 100}%`;
       fill.style.width = width;
     });
   }
@@ -536,13 +630,14 @@
           const tick = '<span class="card__tick" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span><span class="card__badge" aria-hidden="true"></span>';
 
           if (column.type === 'flag') {
-            return `<button class="card card--flag" type="button" data-type="flag" data-code="${code}" style="${cardStyle}" aria-pressed="false" aria-label="Флаг: ${item.flagDesc}" title="Флаг: ${item.flagDesc}">
-              <span class="flag-frame"><img src="assets/flags/${code}.svg" alt="" draggable="false"></span>${tick}
+            const desc = escapeHtml(item.flagDesc);
+            return `<button class="card card--flag" type="button" data-type="flag" data-code="${escapeHtml(code)}" style="${cardStyle}" aria-pressed="false" aria-label="Флаг: ${desc}" title="Флаг: ${desc}">
+              <span class="flag-frame"><img src="assets/flags/${encodeURIComponent(code)}.svg" alt="" draggable="false"></span>${tick}
             </button>`;
           }
 
-          const label = column.type === 'country' ? item.country : item.capital;
-          return `<button class="card" type="button" data-type="${column.type}" data-code="${code}" style="${cardStyle}" aria-pressed="false">
+          const label = escapeHtml(column.type === 'country' ? item.country : item.capital);
+          return `<button class="card" type="button" data-type="${column.type}" data-code="${escapeHtml(code)}" style="${cardStyle}" aria-pressed="false">
             <span class="card__label">${label}</span>${tick}
           </button>`;
         })
@@ -815,7 +910,7 @@
       clearSelectionClasses();
       lockTriplet(code);
 
-      if (state.matched >= TASK_LENGTH) {
+      if (state.matched >= currentTaskSize()) {
         scheduleFinish();
       } else {
         state.busy = false;
@@ -887,8 +982,9 @@
     bumpScore();
 
     const countryName = displayName(item.country);
+    const capitalName = displayName(item.capital);
     Sound.correct();
-    setFeedback('correct', '🎉', `${pickOne(PRAISE)} ${countryName} — ${item.capital}.`);
+    setFeedback('correct', '🎉', `${pickOne(PRAISE)} ${countryName} — ${capitalName}.`);
     burstFromBoard(24);
 
     const shouldAnimate = !prefersReducedMotion();
@@ -937,10 +1033,11 @@
   }
 
   function showFinish() {
-    if (state.screen !== 'game' || state.matched < TASK_LENGTH) return;
+    const size = currentTaskSize();
+    if (state.screen !== 'game' || state.matched < size) return;
 
     const taskIndex = state.taskIndex;
-    const isLast = taskIndex === TASKS.length - 1;
+    const isLast = taskIndex === state.rounds.length - 1;
 
     state.results[taskIndex] = {
       mistakes: state.taskMistakes,
@@ -948,8 +1045,8 @@
 
     els.finishTitle.textContent = `Задание ${taskIndex + 1} пройдено!`;
     els.finishText.textContent = isLast
-      ? 'Все 50 стран собраны! Путешествие завершено.'
-      : 'Все 5 стран собраны! Отправляемся дальше.';
+      ? `${collectedPhrase(TOTAL_COUNTRIES)}! Путешествие завершено.`
+      : `${collectedPhrase(size)}! Отправляемся дальше.`;
 
     const chip = state.taskMistakes === 0
       ? '<span class="stat-chip stat-chip--good">Без ошибок!</span>'
@@ -976,7 +1073,7 @@
     Sound.select();
     hideFinish();
 
-    if (state.taskIndex >= TASKS.length - 1) {
+    if (state.taskIndex >= state.rounds.length - 1) {
       showResults();
       return;
     }
@@ -992,29 +1089,51 @@
      ------------------------------------------------------------------------ */
 
   const RESULT_COPY = {
-    3: {
+    3: () => ({
       title: 'Ты отлично знаешь страны!',
-      lead: 'Блестящий результат! Все 50 стран собраны, а столицы и флаги нашлись без труда. Так держать!',
-    },
-    2: {
+      lead: `${collectedPhrase(TOTAL_COUNTRIES)}! Столицы и флаги нашлись без труда — так держать!`,
+    }),
+    2: () => ({
       title: 'Отличное путешествие!',
-      lead: 'Все 50 стран собраны! Ты уже много знаешь — загляни в шпаргалку и попробуй ещё раз, чтобы получить три звезды.',
-    },
-    1: {
+      lead: `${collectedPhrase(TOTAL_COUNTRIES)}! Ты уже много знаешь — загляни в шпаргалку и попробуй ещё раз, чтобы получить три звезды.`,
+    }),
+    1: () => ({
       title: 'Путешествие завершено!',
-      lead: 'Ты познакомился с 50 странами мира. Загляни в шпаргалку, запомни пары — и смело отправляйся в новый полёт!',
-    },
+      lead: `Ты познакомился с ${TOTAL_COUNTRIES} ${isSingle(TOTAL_COUNTRIES) ? 'страной' : 'странами'} мира. Загляни в шпаргалку, запомни пары — и смело отправляйся в новый полёт!`,
+    }),
   };
 
   function computeStars() {
-    if (state.totalMistakes <= 4) return 3;
-    if (state.totalMistakes <= 12) return 2;
+    if (state.totalMistakes <= THREE_STARS_MAX) return 3;
+    if (state.totalMistakes <= TWO_STARS_MAX) return 2;
     return 1;
+  }
+
+  function buildReviewGroups() {
+    const byRegion = new Map();
+    COUNTRIES_LIST.forEach((item) => {
+      if (!byRegion.has(item.region)) byRegion.set(item.region, []);
+      byRegion.get(item.region).push(item);
+    });
+
+    const known = REGION_META
+      .map((group) => group.region)
+      .filter((region) => byRegion.has(region));
+    const extra = Array.from(byRegion.keys()).filter((region) => !known.includes(region));
+
+    return [...known, ...extra].map((region) => {
+      const meta = REGION_META.find((group) => group.region === region);
+      return {
+        title: region,
+        emoji: meta ? meta.emoji : '🌍',
+        countries: byRegion.get(region),
+      };
+    });
   }
 
   function renderResults() {
     const stars = computeStars();
-    const copy = RESULT_COPY[stars];
+    const copy = RESULT_COPY[stars]();
     const perfectTasks = state.results.filter((entry) => entry && entry.mistakes === 0).length;
 
     els.resultStars.setAttribute('aria-label', `Оценка: ${stars} из 3 звёзд`);
@@ -1031,9 +1150,9 @@
     els.resultLead.textContent = copy.lead;
 
     const stats = [
-      { value: `${state.totalMatched} / 50`, label: 'соединений', tone: 'blue' },
+      { value: `${state.totalMatched} / ${TOTAL_COUNTRIES}`, label: 'соединений', tone: 'blue' },
       { value: String(state.totalMistakes), label: 'ошибок', tone: 'coral' },
-      { value: `${perfectTasks} / ${TASKS.length}`, label: 'заданий без ошибок', tone: 'mint' },
+      { value: `${perfectTasks} / ${state.rounds.length}`, label: 'заданий без ошибок', tone: 'mint' },
     ];
     els.resultStats.innerHTML = stats
       .map((stat) => `<div class="result-stat result-stat--${stat.tone}">
@@ -1042,14 +1161,14 @@
       </div>`)
       .join('');
 
-    els.reviewGrid.innerHTML = TASKS.map((task) => `<div class="review-group">
-      <h3 class="review-group__title"><span aria-hidden="true">${task.emoji}</span><span>${task.title}</span></h3>
-      ${task.countries
+    els.reviewGrid.innerHTML = buildReviewGroups().map((group) => `<div class="review-group">
+      <h3 class="review-group__title"><span aria-hidden="true">${group.emoji}</span><span>${escapeHtml(group.title)}</span></h3>
+      ${group.countries
         .map((item) => `<div class="review-item">
-          <span class="review-item__flag flag-frame"><img src="assets/flags/${item.code}.svg" alt=""></span>
-          <span class="review-item__country">${item.country}</span>
+          <span class="review-item__flag flag-frame"><img src="assets/flags/${encodeURIComponent(item.code)}.svg" alt="" loading="lazy"></span>
+          <span class="review-item__country">${escapeHtml(item.country)}</span>
           <span class="review-item__dash" aria-hidden="true">—</span>
-          <span class="review-item__capital">${item.capital}</span>
+          <span class="review-item__capital">${escapeHtml(item.capital)}</span>
         </div>`)
         .join('')}
     </div>`).join('');
@@ -1063,7 +1182,7 @@
   function showResults() {
     clearTimers();
     hideFinish();
-    state.totalMatched = TASKS.length * TASK_LENGTH;
+    state.totalMatched = TOTAL_COUNTRIES;
 
     showScreen('results');
     updateProgress();
@@ -1141,6 +1260,7 @@
      ------------------------------------------------------------------------ */
 
   function startGame() {
+    if (!TOTAL_COUNTRIES) return;
     clearTimers();
     Confetti.clear();
     hideFinish();
@@ -1236,9 +1356,43 @@
     }
   }
 
+  // Подставляет в тексты страницы числа из countries.config.js, чтобы
+  // после комментирования стран интерфейс не врал про «50 стран».
+  function applyConfigText() {
+    const tasksWord = plural(ROUND_COUNT, 'задание', 'задания', 'заданий');
+    const countriesWord = plural(TOTAL_COUNTRIES, 'страна', 'страны', 'стран');
+    const pairsWord = plural(TOTAL_COUNTRIES, 'пара', 'пары', 'пар');
+    const taskCountriesWord = plural(TASK_SIZE, 'страну', 'страны', 'стран');
+
+    if (els.scoreTotal) els.scoreTotal.textContent = `/${TOTAL_COUNTRIES}`;
+    if (els.heroTasksMeta) els.heroTasksMeta.textContent = `${ROUND_COUNT} ${tasksWord}`;
+    if (els.heroCountriesMeta) els.heroCountriesMeta.textContent = `${TOTAL_COUNTRIES} ${countriesWord}`;
+    if (els.reviewLead) {
+      els.reviewLead.textContent = `Все ${TOTAL_COUNTRIES} ${pairsWord} из теста. Листай, запоминай и возвращайся за тремя звёздами!`;
+    }
+
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) {
+      meta.setAttribute('content', `Флаг-тур — интерактивный тест по географии для детей: ${ROUND_COUNT} ${tasksWord}, в каждом нужно соединить ${TASK_SIZE} ${taskCountriesWord}, их столицы и флаги.`);
+    }
+
+    if (!TOTAL_COUNTRIES) {
+      if (els.heroLead) {
+        els.heroLead.textContent = 'В файле countries.config.js не включено ни одной страны. Раскомментируйте хотя бы одну строку — и можно начинать!';
+      }
+      els.startBtn.disabled = true;
+      return;
+    }
+
+    if (els.heroLead) {
+      els.heroLead.textContent = `${ROUND_COUNT} ${tasksWord} и ${TOTAL_COUNTRIES} ${countriesWord} мира! Нажимай на карточки в трёх столбцах и находи тройки, которые подходят друг другу.`;
+    }
+  }
+
   function init() {
     state.rounds = buildRounds();
     buildSegments();
+    applyConfigText();
     initSoundPreference();
     bindEvents();
     showScreen('start');
