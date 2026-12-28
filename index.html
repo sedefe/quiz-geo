@@ -55,6 +55,10 @@
     <symbol id="i-chevron" viewBox="0 0 24 24">
       <path d="M6 9l6 6 6-6"/>
     </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+      <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37 1.017.62 2.304-.062 2.572-1.065Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
   </svg>
 
   <div class="bg-decor" aria-hidden="true">
@@ -89,6 +93,9 @@
           <svg class="icon icon--fill score-pill__star" aria-hidden="true"><use href="#i-star"></use></svg>
           <span class="score-pill__value"><span id="scoreValue">0</span><span class="score-pill__total" id="scoreTotal">/195</span></span>
         </div>
+        <a class="icon-btn" id="settingsLink" href="settings.html" aria-label="Настроить список стран" title="Настроить список стран">
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+        </a>
         <button class="icon-btn" id="soundBtn" type="button" aria-label="Выключить звук" aria-pressed="true" title="Звук включён">
           <svg class="icon icon-sound-on" aria-hidden="true"><use href="#i-volume"></use></svg>
           <svg class="icon icon-sound-off" aria-hidden="true"><use href="#i-muted"></use></svg>
@@ -125,6 +132,10 @@
               <span id="heroCountriesMeta">195 стран</span>
               <span>без таймера</span>
             </div>
+            <a class="hero__settings" id="heroSettingsLink" href="settings.html">
+              <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+              <span id="heroSettingsLabel">Настроить список стран</span>
+            </a>
           </div>
         </div>
 
@@ -333,6 +344,7 @@
   </main>
 
   <script src="countries.config.js"></script>
+  <script src="config-store.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

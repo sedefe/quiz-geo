@@ -41,47 +41,22 @@
     { region: 'Австралия и Океания', emoji: '🦘' },
   ];
 
-  // Таблица стран и настройки игры лежат в countries.config.js.
-  const CONFIG = typeof GAME_CONFIG !== 'undefined' && GAME_CONFIG ? GAME_CONFIG : {};
-  const RAW_COUNTRIES = typeof COUNTRIES !== 'undefined' && Array.isArray(COUNTRIES) ? COUNTRIES : [];
+  // Таблица стран и настройки игры лежат в countries.config.js, а выбор
+  // пользователя со страницы настроек — в localStorage (config-store.js).
+  const Store = window.FlagTurStore || null;
+  const RESOLVED = Store
+    ? Store.resolveEffective()
+    : { config: { taskSize: 5, starRatios: { three: 0.1, two: 0.25 } }, countries: [], isCustom: false };
+  const CONFIG = RESOLVED.config;
+  const COUNTRIES_LIST = RESOLVED.countries;
+  const IS_CUSTOM_SET = Boolean(RESOLVED.isCustom);
+  const STORAGE_SIGNATURE = Store ? Store.readSavedRaw() : null;
 
-  function normalizeCountries(list) {
-    const seen = new Set();
-    const result = [];
-    list.forEach((entry) => {
-      if (!entry || !entry.code || !entry.country || !entry.capital) return;
-      const code = String(entry.code).trim();
-      if (!code || seen.has(code)) return;
-      seen.add(code);
-      result.push({
-        code,
-        country: String(entry.country),
-        capital: String(entry.capital),
-        region: String(entry.region || 'Другие страны'),
-        flagDesc: String(entry.flagDesc || 'флаг страны'),
-      });
-    });
-    return result;
-  }
-
-  const COUNTRIES_LIST = normalizeCountries(RAW_COUNTRIES);
   const TOTAL_COUNTRIES = COUNTRIES_LIST.length;
-
-  function normalizeTaskSize(value) {
-    const size = Math.floor(Number(value));
-    if (!Number.isFinite(size) || size < 1) return 5;
-    return Math.min(size, MATCH_COLORS.length);
-  }
-
-  function ratioOrDefault(value, fallback) {
-    const ratio = Number(value);
-    return Number.isFinite(ratio) && ratio >= 0 ? ratio : fallback;
-  }
-
-  const TASK_SIZE = normalizeTaskSize(CONFIG.taskSize);
+  const TASK_SIZE = CONFIG.taskSize;
   const ROUND_COUNT = TOTAL_COUNTRIES ? Math.ceil(TOTAL_COUNTRIES / TASK_SIZE) : 0;
-  const THREE_STARS_MAX = Math.floor(TOTAL_COUNTRIES * ratioOrDefault(CONFIG.starRatios && CONFIG.starRatios.three, 0.1));
-  const TWO_STARS_MAX = Math.floor(TOTAL_COUNTRIES * ratioOrDefault(CONFIG.starRatios && CONFIG.starRatios.two, 0.25));
+  const THREE_STARS_MAX = Math.floor(TOTAL_COUNTRIES * CONFIG.starRatios.three);
+  const TWO_STARS_MAX = Math.floor(TOTAL_COUNTRIES * CONFIG.starRatios.two);
 
   const $ = (id) => document.getElementById(id);
 
@@ -103,6 +78,7 @@
     heroLead: $('heroLead'),
     heroTasksMeta: $('heroTasksMeta'),
     heroCountriesMeta: $('heroCountriesMeta'),
+    heroSettingsLabel: $('heroSettingsLabel'),
 
     quizCard: $('quizCard'),
     quizContent: $('quizContent'),
@@ -1346,6 +1322,19 @@
     els.finishOverlay.addEventListener('keydown', trapFinishFocus);
     window.addEventListener('resize', scheduleRedraw);
 
+    // Настройки могли изменить в соседней вкладке или на странице настроек,
+    // а затем вернуться назад кэшированной страницей.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted && Store && Store.readSavedRaw() !== STORAGE_SIGNATURE) {
+        window.location.reload();
+      }
+    });
+    window.addEventListener('storage', (event) => {
+      if (Store && event.key === Store.STORAGE_KEY && Store.readSavedRaw() !== STORAGE_SIGNATURE) {
+        window.location.reload();
+      }
+    });
+
     if ('ResizeObserver' in window) {
       const observer = new ResizeObserver(scheduleRedraw);
       observer.observe(els.board);
@@ -1370,6 +1359,11 @@
     if (els.reviewLead) {
       els.reviewLead.textContent = `Все ${TOTAL_COUNTRIES} ${pairsWord} из теста. Листай, запоминай и возвращайся за тремя звёздами!`;
     }
+    if (els.heroSettingsLabel) {
+      els.heroSettingsLabel.textContent = IS_CUSTOM_SET
+        ? 'Набор изменён в настройках — изменить'
+        : 'Настроить список стран';
+    }
 
     const meta = document.querySelector('meta[name="description"]');
     if (meta) {
@@ -1378,7 +1372,9 @@
 
     if (!TOTAL_COUNTRIES) {
       if (els.heroLead) {
-        els.heroLead.textContent = 'В файле countries.config.js не включено ни одной страны. Раскомментируйте хотя бы одну строку — и можно начинать!';
+        els.heroLead.textContent = IS_CUSTOM_SET
+          ? 'В настройках не отмечено ни одной страны. Нажми на шестерёнку вверху и выбери хотя бы одну — или сбрось настройки к файлу.'
+          : 'В файле countries.config.js не включено ни одной страны. Раскомментируйте хотя бы одну строку — и можно начинать!';
       }
       els.startBtn.disabled = true;
       return;
